@@ -1,5 +1,31 @@
-function getChamados() {
-  return JSON.parse(localStorage.getItem('chamados')) || [];
+document.addEventListener('DOMContentLoaded', async function () {
+  await getChamados(); // Coloque await aqui se quiser esperar a função terminar
+  await pegarQtdChamadosEmAbertosUsuario();
+  await pegarQtdChamadosEmTratativaUsuario();
+  await pegarQtdChamadosResolvidosUsuario();
+});
+
+async function getChamados() {
+  const token = localStorage.getItem('token'); // ou onde você armazenou o token
+  try {
+    const response = await fetch('http://localhost:8080/chamados/usuario', {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${token}`
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error('Erro ao buscar chamados');
+    }
+
+    const data = await response.json();
+    console.log('Chamados recebidooooos:', data);
+    // aqui você pode chamar alguma função para renderizar os chamados na tela
+
+  } catch (error) {
+    console.error('Erro ao buscar os chamados:', error);
+  }
 }
 
 function getUsuarioAtual() {
@@ -7,25 +33,25 @@ function getUsuarioAtual() {
   return user?.username || 'desconhecido';
 }
 
-function addTicket(novoChamado) {
-  const chamados = getChamados();
-  const novo = {
-    ...novoChamado,
-    id: Date.now(),
-    criador: getUsuarioAtual(),
-    comentarios: [],
-    dataCriacao: new Date().toISOString()
-  };
+//  function addTicket(novoChamado) {
+//    const chamados = getChamados();
+//    const novo = {
+//     ...novoChamado,
+//      id: Date.now(),
+//      criador: getUsuarioAtual(),
+//      comentarios: [],
+//      dataCriacao: new Date().toISOString()
+//    };
 
-  chamados.push(novo);
-  localStorage.setItem('chamados', JSON.stringify(chamados));
-  return novo;
-}
+//   chamados.push(novo);
+//   localStorage.setItem('chamados', JSON.stringify(chamados));
+//   return novo;
+// }
 
-function contarPorStatus(status) {
-  const chamados = getChamados();
-  return chamados.filter(c => c.status === status && c.criador === getUsuarioAtual()).length;
-}
+// function contarPorStatus(status) {
+//   const chamados = getChamados();
+//   return chamados;
+// }
 
 function renderDashboard(container) {
   container.innerHTML = `
@@ -58,16 +84,16 @@ function renderDashboard(container) {
     </div>
 
     <div class="ticket-summary">
-      <div class="card open"><strong>${contarPorStatus('Aberto')}</strong><span>🔓 Abertos</span></div>
-      <div class="card progress"><strong>${contarPorStatus('Em andamento')}</strong><span>⚙️ Em Andamento</span></div>
-      <div class="card closed"><strong>${contarPorStatus('Resolvido')}</strong><span>✅ Resolvidos</span></div>
+      <div class="card open"><strong>0</strong><span><br> Chamados Abertos</span></div>
+      <div class="card progress"><strong>0</strong><span><br> Em Andamento</span></div>
+      <div class="card closed"><strong>0</strong><span><br> Resolvidos</span></div>
     </div>
 
     <div id="ticketsList" class="ticket-list"></div>
   `;
 
   document.getElementById('btnNewTicket').addEventListener('click', () => {
-    renderNewTicket(container, addTicket);
+    renderNewTicket(container);
   });
 
   document.getElementById('filterStatus').addEventListener('change', updateTicketsList);
@@ -77,22 +103,121 @@ function renderDashboard(container) {
   updateTicketsList();
 }
 
-function updateTicketsList() {
+
+async function pegarQtdChamadosEmAbertosUsuario() {
+  const token = localStorage.getItem('token');
+  try {
+    const response = await fetch('http://localhost:8080/chamados/emAberto', {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${token}`
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error('Erro ao buscar chamados');
+    }
+
+    const quantidade = await response.json(); // aqui vem o Long do backend
+    console.log('Quantidade de chamados em aberto:', quantidade);
+
+    // Atualiza o valor no HTML
+    document.querySelector('.card.open strong').textContent = quantidade;
+
+  } catch (error) {
+    console.error('Erro ao buscar os chamados:', error);
+  }
+}
+
+async function pegarQtdChamadosEmTratativaUsuario() {
+  const token = localStorage.getItem('token');
+  try {
+    const response = await fetch('http://localhost:8080/chamados/emTratativa', {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${token}`
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error('Erro ao buscar chamados');
+    }
+
+    const quantidade = await response.json(); // aqui vem o Long do backend
+    console.log('Quantidade de chamados em aberto:', quantidade);
+
+    // Atualiza o valor no HTML
+    document.querySelector('.card.progress strong').textContent = quantidade;
+
+  } catch (error) {
+    console.error('Erro ao buscar os chamados:', error);
+  }
+}
+
+async function pegarQtdChamadosResolvidosUsuario() {
+  const token = localStorage.getItem('token');
+  try {
+    const response = await fetch('http://localhost:8080/chamados/resolvido', {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${token}`
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error('Erro ao buscar chamados');
+    }
+
+    const quantidade = await response.json(); // aqui vem o Long do backend
+    console.log('Quantidade de chamados em aberto:', quantidade);
+
+    // Atualiza o valor no HTML
+    document.querySelector('.card.closed strong').textContent = quantidade;
+
+  } catch (error) {
+    console.error('Erro ao buscar os chamados:', error);
+  }
+}
+
+async function updateTicketsList() {
   const ticketsList = document.querySelector('#ticketsList');
   const statusFilter = document.getElementById('filterStatus').value;
   const priorityFilter = document.getElementById('filterPriority').value;
   const searchTerm = document.getElementById('searchTickets').value.toLowerCase();
-  const user = getUsuarioAtual();
 
-  let filtrados = getChamados().filter(c => c.criador === user);
+  const token = localStorage.getItem('token');
+  let filtrados = [];
 
-  if (statusFilter) filtrados = filtrados.filter(c => c.status === statusFilter);
-  if (priorityFilter) filtrados = filtrados.filter(c => c.prioridade === priorityFilter);
-  if (searchTerm) {
-    filtrados = filtrados.filter(c =>
-      c.titulo.toLowerCase().includes(searchTerm) ||
-      c.descricao.toLowerCase().includes(searchTerm)
-    );
+  try {
+    const response = await fetch('http://localhost:8080/chamados/status/emAbertoEemTratativa', {
+      headers: {
+        'Authorization': `Bearer ${token}`
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error('Erro ao buscar chamados');
+    }
+
+    const chamados = await response.json();
+
+    filtrados = chamados.filter(c => {
+      const titulo = c.tituloChamado?.toLowerCase() || '';
+      const descricao = c.descricao?.toLowerCase() || '';
+      const status = c.status?.valorStatus || '';
+      const prioridade = c.prioridade?.nivelPrioridade || '';
+
+      return (
+        (!searchTerm || titulo.includes(searchTerm) || descricao.includes(searchTerm)) &&
+        (!statusFilter || status === statusFilter) &&
+        (!priorityFilter || prioridade === priorityFilter)
+      );
+    });
+
+  } catch (error) {
+    console.error('Erro ao carregar chamados:', error);
+    ticketsList.innerHTML = '<p class="no-results">Erro ao carregar chamados.</p>';
+    return;
   }
 
   ticketsList.innerHTML = '';
@@ -104,17 +229,20 @@ function updateTicketsList() {
 
   filtrados.forEach(ticket => {
     const card = document.createElement('div');
-    card.className = `ticket-card status-${ticket.status.replace(' ', '-').toLowerCase()}`;
+    const status = ticket.status?.valorStatus || 'Desconhecido';
+    const prioridade = ticket.prioridade?.nivelPrioridade || 'Sem prioridade';
+
+    card.className = `ticket-card status-${status.replace(' ', '-').toLowerCase()}`;
     card.innerHTML = `
       <div class="ticket-header">
-        <span class="ticket-id">#${ticket.id}</span>
-        <span class="ticket-status">${ticket.status}</span>
+        <span class="ticket-id">#${ticket.idChamado}</span>
+        <span class="ticket-status">${status}</span>
       </div>
-      <h3>${ticket.titulo}</h3>
-      <p>${ticket.descricao.substring(0, 100)}...</p>
+      <h3>${ticket.tituloChamado}</h3>
+      <p>${ticket.descricao?.substring(0, 100)}...</p>
       <div class="ticket-footer">
-        <span>🕒 ${formatarData(ticket.dataCriacao)}</span>
-        <span>📌 ${ticket.prioridade}</span>
+        <span>🕒 ${formatarData(ticket.dataCadastro)}</span>
+        <span>📌 ${prioridade}</span>
       </div>
     `;
 
@@ -123,5 +251,124 @@ function updateTicketsList() {
     });
 
     ticketsList.appendChild(card);
+  });
+
+}
+
+function renderTicketDetails(container, ticket) {
+  container.innerHTML = `
+    <div class="ticket-details-container">
+      <h2>Detalhes do Chamado #${ticket.idChamado}</h2>
+      
+      <div class="ticket-details">
+        <div class="detail-row">
+          <span class="detail-label">Título:</span>
+          <span class="detail-value">${ticket.tituloChamado}</span>
+        </div>
+        
+        <div class="detail-row">
+          <span class="detail-label">Status:</span>
+          <span class="detail-value status-${(ticket.status?.valorStatus || 'desconhecido').toLowerCase().replace(' ', '-')}">
+            ${ticket.status?.valorStatus || 'Desconhecido'}
+          </span>
+        </div>
+        
+        <div class="detail-row">
+          <span class="detail-label">Setor:</span>
+          <span class="detail-value">${ticket.departamento?.nomeDepartamento || 'Não informado'}</span>
+        </div>
+        
+        <div class="detail-row">
+          <span class="detail-label">Prioridade:</span>
+          <span class="detail-value priority-${(ticket.prioridade?.nivelPrioridade || 'sem-prioridade').toLowerCase()}">
+            ${ticket.prioridade?.nivelPrioridade || 'Sem prioridade'}
+          </span>
+        </div>
+        
+        <div class="detail-row">
+          <span class="detail-label">Criado em:</span>
+          <span class="detail-value">${formatarData(ticket.dataCadastro)}</span>
+        </div>
+        
+        <div class="detail-row">
+          <span class="detail-label">Criado por:</span>
+          <span class="detail-value">${ticket.usuarioSistema?.username || 'Desconhecido'}</span>
+        </div>
+        
+        <div class="detail-row full-width">
+          <span class="detail-label">Descrição:</span>
+          <p class="detail-value">${ticket.descricao}</p>
+        </div>
+
+          <div class="detail-row full-width">
+          <span class="detail-label">Comentário de tratativa:</span>
+          <p class="detail-value">${ticket.comentarioAdmin}</p>
+        </div>
+        
+        ${ticket.anexoNome ? `
+        <div class="detail-row">
+          <span class="detail-label">Anexo:</span>
+          <span class="detail-value">
+            <a href="#" class="download-link">${ticket.anexoNome}</a>
+          </span>
+        </div>` : ''}
+      </div>
+
+      <div class="comment-box">
+        
+        <div id="comentarios">
+          ${(ticket.comentarios || []).map(c => `
+            <div class="comment">
+              <div class="comment-header">
+                <strong>${c.autor}</strong>
+                <span class="comment-date">${formatarData(c.data)}</span>
+              </div>
+              <p class="comment-text">${c.texto}</p>
+            </div>
+          `).join('')}
+            <button id="btnVoltar" class="secondary"> Voltar para a lista</button>
+    </div>
+  `;
+
+  // document.getElementById('btnComentario').addEventListener('click', () => {
+  //   const texto = document.getElementById('comentarioNovo').value.trim();
+  //   if (!texto) {
+  //     alert('Por favor, digite um comentário');
+  //     return;
+  //   }
+
+  //   ticket.comentarios.push({
+  //     autor: getUsuarioAtual(),
+  //     texto,
+  //     data: new Date().toISOString(),
+  //   });
+
+  //   if (salvarChamado(ticket)) {
+  //     document.getElementById('comentarioNovo').value = '';
+  //     renderTicketDetails(container, ticket);
+  //   }
+  // });
+
+  // document.getElementById('btnMarcarResolvido')?.addEventListener('click', () => {
+  //   if (confirm('Deseja realmente marcar este chamado como resolvido?')) {
+  //     ticket.status.valorStatus = 'Resolvido';
+  //     ticket.comentarios.push({
+  //       autor: getUsuarioAtual(),
+  //       texto: 'Chamado marcado como resolvido',
+  //       data: new Date().toISOString(),
+  //     });
+      
+  //     if (salvarChamado(ticket)) {
+  //       renderDashboard(container);
+  //     }
+  //   }
+  // });
+
+  document.getElementById('btnVoltar').addEventListener('click', async () => {
+    renderDashboard(container);
+    await pegarQtdChamadosEmAbertosUsuario();
+    await pegarQtdChamadosEmTratativaUsuario();
+    await pegarQtdChamadosResolvidosUsuario();
+    await updateTicketsList();
   });
 }
